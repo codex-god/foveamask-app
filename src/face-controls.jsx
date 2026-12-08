@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Crosshair, Lock, X } from 'lucide-react';
 import { Part } from './part.jsx';
 import { IrisShutterButton } from './parts/awa-vitrine-iris-shutter-button/author/src/registry/buttons/iris-shutter-button/IrisShutterButton';
 
@@ -124,7 +125,7 @@ export default function FaceControls({ distance, setEstimate, move, lockDistance
   const busy = phase === 'asking' || phase === 'loading';
   const live = phase === 'live';
   const messages = {
-    off: 'Optional: the camera follows your distance. Video stays on this device.',
+    off: 'Optional. It follows how far you sit; video stays on this device.',
     asking: 'Allow camera access in your browser to continue.',
     loading: 'Loading face tracking on this device.',
     denied: 'Camera access was blocked. The dial and the arrow keys still work.',
@@ -136,23 +137,23 @@ export default function FaceControls({ distance, setEstimate, move, lockDistance
     ? (!face ? (calibrated ? 'Your face is out of view, so the last spacing holds.' : 'Face the camera so it can find your eyes.')
       : calibrated ? 'Tracking. Lean in or back and the spacing follows.' : `Face found. Sit at ${distance} cm as set on the dial, look straight ahead, then calibrate.`)
     : messages[phase];
-  const errorLabel = phase === 'denied' ? 'Camera blocked' : phase === 'unavailable' ? 'No camera found' : 'Try the camera again';
+  const errorLabel = phase === 'denied' ? 'Camera blocked' : phase === 'unavailable' ? 'No camera found' : 'Try again';
 
-  return <div className="cam">
+  return <div className="cam" data-phase={phase}>
     <div className="iris-row">
       <Part id="awa-vitrine-iris-shutter-button">
         <IrisShutterButton
           state={IRIS[phase]}
           onAction={async () => { if (live || busy) stop(); else await start(); }}
-          labels={{ idle: 'Fit with camera', loading: phase === 'asking' ? 'Waiting for permission' : 'Starting face tracking', success: 'Turn camera off', error: errorLabel }}
+          labels={{ idle: 'Fit with camera', loading: phase === 'asking' ? 'Allow the camera' : 'Starting camera', success: 'Turn camera off', error: errorLabel }}
         />
       </Part>
-      {busy && <button type="button" className="ghost" onClick={stop}>Cancel</button>}
+      {busy && <button type="button" className="btn btn-ghost btn-sm" onClick={stop}><X className="i" aria-hidden="true" />Cancel</button>}
     </div>
-    <p className="cam-note" role="status">{status}</p>
+    <p className="cam-note" role="status">{live && face ? <span className="dot dot-live" aria-hidden="true" /> : null}{status}</p>
     {live && <div className="cam-actions">
-      <button type="button" className="btn btn-ink" disabled={!face} onClick={calibrate}>{calibrated ? 'Recalibrate' : `Calibrate at ${distance} cm`}</button>
-      {calibrated && <button type="button" className="btn" onClick={lockDistance}>Keep this spacing</button>}
+      <button type="button" className="btn btn-dark btn-sm" disabled={!face} onClick={calibrate}><Crosshair className="i" aria-hidden="true" />{calibrated ? 'Recalibrate' : `Calibrate at ${distance} cm`}</button>
+      {calibrated && <button type="button" className="btn btn-sm" onClick={lockDistance}><Lock className="i" aria-hidden="true" />Keep this spacing</button>}
     </div>}
     {calibrated && <label className="check"><input type="checkbox" checked={tilt} onChange={event => { setTilt(event.target.checked); if (session.current) { session.current.held = null; session.current.armed = false; } }} /> Tilt your head to change lines</label>}
     <video ref={video} muted playsInline hidden aria-hidden="true" />

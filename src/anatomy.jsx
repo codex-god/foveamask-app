@@ -40,7 +40,7 @@ export default function Anatomy({ lines, result, typeface, distance }) {
   useFontEpoch();
   const narrow = useNarrow();
   const uid = useId().replace(/:/g, '');
-  const W = narrow ? 600 : 1100, H = narrow ? 360 : 300;
+  const W = narrow ? 440 : 1100, H = narrow ? 330 : 300;
   const active = result.active;
   const focus = lines[active]?.text || 'Reading';
   const next = lines[active + 1]?.text || lines[active - 1]?.text || '';
@@ -50,9 +50,9 @@ export default function Anatomy({ lines, result, typeface, distance }) {
   const raised = lh > result.rowPitch + 0.05;
   const wFirst = widths(firstWord, fs, typeface);
   const real = wFirst.reduce((a, b) => a + b + gap, 0);
-  const s = Math.max(1, Math.min(narrow ? 3.6 : 4.2, (narrow ? 240 : 420) / Math.max(real, 1), (H - 120) / (fs + lh)));
+  const s = Math.max(1, Math.min(narrow ? 3.2 : 4.2, (narrow ? 200 : 420) / Math.max(real, 1), (H - 120) / (fs + lh)));
   const em = fs * s, gp = gap * s, lhs = lh * s;
-  const x0 = narrow ? 128 : 250;
+  const x0 = narrow ? 104 : 250;
   const block = 46 + em + lhs;
   const top = Math.max(8, (H - 30 - block) / 2);
   const yF = top + 46 + 0.8 * em;
@@ -61,8 +61,8 @@ export default function Anatomy({ lines, result, typeface, distance }) {
   const lineTop = yF - lhs / 2 - 0.35 * em;
   const gx1 = x0 + wFirst[0] * s, gx2 = gx1 + gp;
   const yDim = emTop - 18;
-  const xr = W - (narrow ? 86 : 108);
-  const fadeFrom = xr - (narrow ? 150 : 250);
+  const xr = W - (narrow ? 74 : 108);
+  const fadeFrom = xr - (narrow ? 120 : 250);
   const fmt = v => v.toFixed(1);
   const bar = 10 * s;
 

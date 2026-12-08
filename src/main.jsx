@@ -4,16 +4,17 @@ import { createRoot } from 'react-dom/client';
 import { compute, phraseLines } from './engine.js';
 import { Part } from './part.jsx';
 import ReadingSheet, { TYPEFACES } from './reader.jsx';
-import Rail from './rail.jsx';
+import { AngleDiagram, DistanceCard, ReadingCard, SpacingCard } from './instruments.jsx';
 import FaceControls from './face-controls.jsx';
 import Anatomy from './anatomy.jsx';
-import Passage from './passage.jsx';
+import { CompareSection, TextSection } from './passage.jsx';
 import ReadingLog from './reading-log.jsx';
 import RecoveryCopy from './recovery-copy.jsx';
+import { OPEN_PDF } from './pdf-import.jsx';
 import { StatusIsland } from './parts/status-island/status-island';
 import { SlackRail } from './parts/awm-ns-tabs-slack-cable/registry/core/tabs-slack-cable/component';
 import passage from './example.json';
-import './foveamask.css';
+import './startup.css';
 
 // One reading measurement. It starts at the first forward move; dwell is the time spent on each line, back the
 // number of times the reader moved up from it.
@@ -22,9 +23,65 @@ const escape = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': 
 const EXPORT_FONT = { sans: 'Verdana, Arial, sans-serif', serif: 'Georgia, serif', mono: '"Courier New", monospace' };
 // Where the dial starts: a laptop or desktop screen at 55 cm, a phone held in the hand at 35 cm.
 const START_CM = window.matchMedia('(max-width: 640px)').matches ? 35 : 55;
+const SECTIONS = ['read', 'method', 'text', 'compare', 'sessions', 'credits'];
 
 function renderLogTabs({ items, value, onValueChange }) {
   return <Part id="awm-ns-tabs-slack-cable"><SlackRail className="log-rail" aria-label="Reading log tools" items={items} value={value} onValueChange={onValueChange} /></Part>;
+}
+
+// The sidebar follows the section on screen: the link gets aria-current and the highlight slides to it.
+function useSectionNav() {
+  useEffect(() => {
+    const nav = document.querySelector('.side-nav');
+    if (!nav) return undefined;
+    const links = new Map([...nav.querySelectorAll('a[data-nav]')].map(a => [a.dataset.nav, a]));
+    const tabs = [...document.querySelectorAll('.tabbar a')];
+    let current = null;
+    const select = id => {
+      if (!id || id === current || !links.has(id)) return;
+      current = id;
+      links.forEach((a, key) => { if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      tabs.forEach(a => { if (a.getAttribute('href') === `#${id}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      const a = links.get(id);
+      nav.style.setProperty('--ind-y', `${a.offsetTop}px`);
+      nav.style.setProperty('--ind-h', `${a.offsetHeight}px`);
+      nav.dataset.ready = '';
+    };
+    select('read');
+    const seen = new Map();
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => seen.set(e.target.id, e.isIntersecting ? e.intersectionRect.height : 0));
+      let best = null, most = 0;
+      SECTIONS.forEach(id => { const h = seen.get(id) || 0; if (h > most) { most = h; best = id; } });
+      select(best);
+    }, { threshold: [0, 0.15, 0.3, 0.5, 0.75, 1], rootMargin: '-72px 0px -30% 0px' });
+    const watch = () => SECTIONS.forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
+    watch();
+    const late = setTimeout(watch, 600); // sections drawn by React after the first pass
+    const onResize = () => { const a = current && links.get(current); if (a) nav.style.setProperty('--ind-y', `${a.offsetTop}px`); };
+    window.addEventListener('resize', onResize);
+    return () => { io.disconnect(); clearTimeout(late); window.removeEventListener('resize', onResize); };
+  }, []);
+}
+
+// Panels below the first screen rise in as they scroll into view. They are visible by default: only the ones below
+// the fold at load are marked, an observer brings each in, and anything still waiting after six seconds is shown.
+function useReveal() {
+  useEffect(() => {
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    let io = null, safety = 0;
+    const start = setTimeout(() => {
+      const targets = [...document.querySelectorAll('.section-head, .section .card, .section .const')];
+      const pending = targets.filter(el => el.getBoundingClientRect().top > window.innerHeight);
+      pending.forEach(el => el.classList.add('reveal'));
+      io = new IntersectionObserver(entries => entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      }), { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+      pending.forEach(el => io.observe(el));
+      safety = setTimeout(() => pending.forEach(el => el.classList.add('in')), 6000);
+    }, 120);
+    return () => { clearTimeout(start); clearTimeout(safety); io?.disconnect(); };
+  }, []);
 }
 
 function App() {
@@ -37,10 +94,19 @@ function App() {
   const [logDistance, setLogDistance] = useState(null);
   const [typeface, setTypeface] = useState('sans');
   const [tasks, setTasks] = useState({});
+  const [saved, setSaved] = useState(0);
   const distance = estimate ?? manualDistance;
   const lines = useMemo(() => phraseLines(text), [text]);
   const [session, setSession] = useState(() => fresh(0, phraseLines(passage.text).length));
   const result = compute({ text, active: session.active, distance, lines });
+  useSectionNav();
+  useReveal();
+  useEffect(() => {
+    const button = document.getElementById('open-pdf');
+    const open = () => window.dispatchEvent(new CustomEvent(OPEN_PDF));
+    button?.addEventListener('click', open);
+    return () => button?.removeEventListener('click', open);
+  }, []);
 
   const move = direction => {
     const now = performance.now();
@@ -109,23 +175,36 @@ function App() {
   const title = origin.kind === 'pdf' ? origin.name.replace(/\.pdf$/i, '') : origin.kind === 'typed' ? 'Your text' : 'Visual crowding';
   const source = origin.kind === 'bundled' ? <>after <a href={passage.source}>Whitney and Levi, 2011</a>, paraphrased</> : origin.kind === 'pdf' ? 'from your PDF, read on this device' : 'typed or pasted';
 
-  const statusSlot = document.getElementById('status-slot');
-  const anatomySlot = document.getElementById('anatomy');
-  const toolsSlot = document.getElementById('reading-tools');
+  const slot = id => document.getElementById(id);
+  const statusSlot = slot('status-slot'), anatomySlot = slot('anatomy'), angleSlot = slot('angle-slot'), toolsSlot = slot('reading-tools');
+  const badgeRead = slot('badge-read'), badgeText = slot('badge-text'), badgeSessions = slot('badge-sessions');
+  const liveType = slot('live-type'), liveGap = slot('live-gap'), livePitch = slot('live-pitch'), liveFocus = slot('live-focus');
+  const pad2 = n => String(n).padStart(2, '0');
 
   return <>
-    <section className="workbench" id="read" aria-label="Reader">
+    <section className="workspace" id="read" aria-label="Reader">
       <ReadingSheet lines={lines} result={result} typeface={typeface} setTypeface={setTypeface} title={title} source={source} move={move} restart={restart} canRestart={session.active !== 0 || session.start !== null} session={session} distance={distance} />
-      <Rail start={START_CM} distance={distance} estimate={estimate} changeDistance={changeDistance} result={result} pace={pace} regressions={session.regressions} words={wordsAdvanced} session={session}
+      <DistanceCard start={START_CM} distance={distance} estimate={estimate} changeDistance={changeDistance}
         camera={<FaceControls key={cameraKey} distance={manualDistance} setEstimate={setEstimate} move={move} lockDistance={() => restoreDistance(distance)} onStatus={onCamera} />} />
+      <SpacingCard distance={distance} result={result} />
+      <ReadingCard pace={pace} regressions={session.regressions} words={wordsAdvanced} session={session} />
     </section>
     {statusSlot && createPortal(<Part id="status-island"><StatusIsland tasks={island} onDismiss={dismiss} /></Part>, statusSlot)}
+    {badgeRead && lines.length > 0 && createPortal(<span className="num">{pad2(result.active + 1)}/{pad2(lines.length)}</span>, badgeRead)}
+    {badgeText && createPortal(<span className="num">{lines.length}</span>, badgeText)}
+    {badgeSessions && saved > 0 && createPortal(<span className="num">{saved}</span>, badgeSessions)}
+    {angleSlot && createPortal(<AngleDiagram distance={distance} pitch={result.rowPitch} />, angleSlot)}
+    {liveType && createPortal(<>{result.fontSize.toFixed(1)} px at {distance} cm</>, liveType)}
+    {liveGap && createPortal(<>{result.letterGap.toFixed(1)} px at {distance} cm</>, liveGap)}
+    {livePitch && createPortal(<>{lineHeight.toFixed(1)} px at {distance} cm</>, livePitch)}
+    {liveFocus && lines.length > 0 && createPortal(<>now line {result.active + 1} of {lines.length}</>, liveFocus)}
     {anatomySlot && createPortal(<Anatomy lines={lines} result={result} typeface={typeface} distance={distance} />, anatomySlot)}
     {toolsSlot && createPortal(<>
-      <Passage text={text} changeText={value => changeText(value)} restore={() => changeText(passage.text, { kind: 'bundled' })} isBundled={text === passage.text} bundledSource={passage.source}
-        lines={lines} result={result} family={family} exportSheet={exportSheet} onTask={onTask}
+      <TextSection text={text} changeText={value => changeText(value)} restore={() => changeText(passage.text, { kind: 'bundled' })} isBundled={text === passage.text} bundledSource={passage.source}
+        lines={lines} result={result} exportSheet={exportSheet} onTask={onTask}
         onImport={(value, name) => { changeText(value, { kind: 'pdf', name }); requestAnimationFrame(() => { document.getElementById('read')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('result')?.focus({ preventScroll: true }); }); }} />
-      <ReadingLog distance={logDistance} pace={pace} backward={session.regressions} restoreDistance={restoreDistance} renderCopy={(code, fieldId) => <RecoveryCopy code={code} fieldId={fieldId} />} renderTabs={renderLogTabs} onTask={onTask} />
+      <CompareSection lines={lines} result={result} family={family} />
+      <ReadingLog distance={logDistance} pace={pace} backward={session.regressions} restoreDistance={restoreDistance} renderCopy={(code, fieldId) => <RecoveryCopy code={code} fieldId={fieldId} />} renderTabs={renderLogTabs} onTask={onTask} onCount={setSaved} />
     </>, toolsSlot)}
   </>;
 }

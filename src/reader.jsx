@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { CaseSensitive, FileText, ListOrdered, RotateCcw } from 'lucide-react';
 import { Part } from './part.jsx';
 import CommandButton from './parts/pk3-kokonut-command-button/components/kokonutui/command-button';
 import { Digits, Segmented } from './readout.jsx';
@@ -7,7 +7,7 @@ import DwellStrip from './dwell.jsx';
 
 const pad2 = n => String(n).padStart(2, '0');
 const WINDOW = 36; // lines drawn either side of the focus; the rest are masked out anyway
-const TOP = 30;    // the page's top margin inside the sheet
+const TOP = 28;    // the page's top margin inside the sheet
 
 export const TYPEFACES = [
   { value: 'sans', label: 'Sans', title: 'Geist, a sans serif', family: 'var(--sans)' },
@@ -33,7 +33,7 @@ export default function ReadingSheet({ lines, result, typeface, setTypeface, tit
     const band = el.offsetHeight;
     // The reading height: a little above the middle. The page rests at its top margin until the focus gets there,
     // then the page moves and the focus stays put.
-    const reading = Math.max(TOP, Math.round(v.clientHeight * 0.38 - band / 2));
+    const reading = Math.max(TOP, Math.round(v.clientHeight * 0.36 - band / 2));
     const anchor = Math.min(reading, TOP + el.offsetTop);
     const offset = anchor - el.offsetTop;
     setGeo(g => g.offset === offset && g.anchor === anchor && g.band === band && g.ready ? g : { offset, anchor, band, ready: true });
@@ -59,26 +59,33 @@ export default function ReadingSheet({ lines, result, typeface, setTypeface, tit
   const n = lines.length;
   const position = n ? `Line ${active + 1} of ${n}` : 'Paste or open a passage to read.';
   const atEnd = !n || active >= n - 1;
-  return <section className="sheet" style={{ '--read': family }} aria-label="Reading sheet">
+  const waiting = session.start === null && !atEnd;
+  return <section className="sheet rise" style={{ '--read': family, '--d': '40ms' }} aria-label="Reading sheet">
     <header className="sheet-head">
       <div className="sheet-title">
-        <span className="label">Passage</span>
-        <strong>{title}</strong>
-        {source && <span className="src">{source}</span>}
+        <span className="tile tile-sm"><FileText className="i" aria-hidden="true" /></span>
+        <div className="sheet-name">
+          <strong>{title}</strong>
+          {source && <span className="src">{source}</span>}
+        </div>
       </div>
       <div className="sheet-tools">
-        <Segmented label="Reading typeface" value={typeface} options={TYPEFACES} onChange={setTypeface} />
-        <div className="line-count">
-          <span className="label">Line</span>
+        <div className="tool-group">
+          <CaseSensitive className="i tool-ico" aria-hidden="true" />
+          <Segmented label="Reading typeface" value={typeface} options={TYPEFACES} onChange={setTypeface} />
+        </div>
+        <Part id="mix3-motion-sliding-number" className="line-count">
+          <ListOrdered className="i tool-ico" aria-hidden="true" />
+          <span className="lc-label">Line</span>
           <span className="big">{n ? <Digits value={active + 1} pad /> : '0'}</span>
           <span className="of" aria-hidden="true">/ {pad2(n)}</span>
           <span className="sr-only" aria-live="polite">{position}</span>
-        </div>
+        </Part>
       </div>
     </header>
 
     <div ref={viewport} className="viewport" id="result" data-result data-scrolled={geo.offset < TOP ? '' : undefined} tabIndex={0} aria-label="Reading canvas. The up and down arrow keys move between lines.">
-      {n > 0 && <span className="band" aria-hidden="true" style={{ transform: `translateY(${geo.anchor}px)`, height: geo.band }} />}
+      {n > 0 && <span className="band" data-pulse={active % 2 ? 'a' : 'b'} aria-hidden="true" style={{ transform: `translateY(${geo.anchor}px)`, height: geo.band }} />}
       <ol className="lines" style={{ transform: `translateY(${geo.offset}px)`, fontFamily: family, fontSize: result.fontSize, letterSpacing: result.letterGap, lineHeight: `${lineHeight}px`, opacity: geo.ready ? 1 : 0 }} start={first + 1}>
         {lines.slice(first, last).map((line, k) => {
           const i = first + k;
@@ -90,16 +97,16 @@ export default function ReadingSheet({ lines, result, typeface, setTypeface, tit
         })}
       </ol>
       {n > 0 && <Caliper top={geo.anchor} height={Math.min(geo.band, lineHeight)} pitch={lineHeight} raised={lineHeight > result.rowPitch + 0.05} />}
-      {!n && <p className="empty-sheet">Paste a passage under Passage, or open a course PDF, and it appears here one line at a time.</p>}
+      {!n && <p className="empty-sheet"><FileText className="i" aria-hidden="true" />Paste a passage under Your text, or open a course PDF, and it appears here one line at a time.</p>}
     </div>
 
     <footer className="sheet-foot">
       <div className="controls">
         <Part id="pk3-kokonut-command-button" className="cmd-pair">
           <CommandButton className="cmd cmd-back" shortcut="arrowup" when={when} onClick={() => move(-1)} disabled={!n || active === 0} aria-label="Back one line">Back</CommandButton>
-          <CommandButton id="next-line" className="cmd cmd-next" shortcut="arrowdown" when={when} onClick={() => move(1)} disabled={atEnd} aria-label="Next line">Next line</CommandButton>
+          <CommandButton id="next-line" className="cmd cmd-next" data-beacon={waiting || undefined} shortcut="arrowdown" when={when} onClick={() => move(1)} disabled={atEnd} aria-label="Next line">Next line</CommandButton>
         </Part>
-        <button type="button" className="ghost" onClick={restart} disabled={!canRestart} title="Start the passage again and reset the timing"><RotateCcw size={15} aria-hidden="true" /><span>Restart</span></button>
+        <button type="button" className="btn btn-ghost btn-icon" onClick={restart} disabled={!canRestart} title="Start the passage again and reset the timing"><RotateCcw className="i" aria-hidden="true" /><span>Restart</span></button>
       </div>
       <DwellStrip lines={lines} session={session} />
     </footer>
@@ -111,10 +118,10 @@ function Caliper({ top, height, pitch, raised }) {
   const h = Math.max(12, height);
   return <div className="caliper" aria-hidden="true" style={{ transform: `translateY(${top}px)`, height: h }}>
     <svg viewBox={`0 0 12 ${h}`} preserveAspectRatio="none">
-      <line x1="11" y1="0.5" x2="0" y2="0.5" stroke="var(--lamp-ink)" strokeWidth="1" />
-      <line x1="11" y1={h - 0.5} x2="0" y2={h - 0.5} stroke="var(--lamp-ink)" strokeWidth="1" />
-      <line x1="11" y1="0" x2="11" y2={h} stroke="var(--lamp-ink)" strokeWidth="1.4" />
+      <line x1="11" y1="0.75" x2="0" y2="0.75" />
+      <line x1="11" y1={h - 0.75} x2="0" y2={h - 0.75} />
+      <line className="spine" x1="11" y1="0" x2="11" y2={h} />
     </svg>
-    <div className="cal-label"><b className="num">{pitch.toFixed(1)} px</b><span>{raised ? 'pitch, 1.35×' : 'pitch, 1°'}</span></div>
+    <div className="cal-label"><b className="num">{pitch.toFixed(1)} px</b><span>{raised ? 'pitch, 1.35×' : 'line pitch'}</span></div>
   </div>;
 }

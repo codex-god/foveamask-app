@@ -51,6 +51,16 @@ function Number({ mv, number }: { mv: MotionValue<number>; number: number }) {
 
     return memo;
   });
+  // FoveaMask: a digit fades as it leaves the window and is hidden once it is out, so the nine digits parked
+  // above and below are not read out by screen captures, find-in-page or text tools as "0123456789".
+  const away = useTransform(mv, (latest) => {
+    const placeValue = latest % 10;
+    let offset = (10 + number - placeValue) % 10;
+    if (offset > 5) offset -= 10;
+    return Math.min(1, Math.abs(offset));
+  });
+  const opacity = useTransform(away, (a) => 1 - a);
+  const visibility = useTransform(away, (a) => (a >= 0.999 ? 'hidden' : 'visible'));
 
   // don't render the animated number until we know the height
   if (!bounds.height) {
@@ -63,7 +73,7 @@ function Number({ mv, number }: { mv: MotionValue<number>; number: number }) {
 
   return (
     <motion.span
-      style={{ y }}
+      style={{ y, opacity, visibility }}
       layoutId={`${uniqueId}-${number}`}
       className='absolute inset-0 flex items-center justify-center'
       transition={TRANSITION}

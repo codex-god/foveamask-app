@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Timer } from 'lucide-react';
 
 // A clock that ticks only while a measurement is running and the page is visible.
 export function useNow(running) {
@@ -18,16 +19,20 @@ export const clock = ms => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-// Elapsed time since the first forward move.
+// Elapsed time since the first forward move, with a live dot while it runs.
 export function Clock({ start }) {
   const now = useNow(start !== null);
-  return <span className="clock num" aria-label={start === null ? 'Timer not started' : `Elapsed ${clock(now - start)}`}>{start === null ? '0:00' : clock(now - start)}</span>;
+  const running = start !== null;
+  return <span className="clock" data-running={running || undefined} aria-label={running ? `Elapsed ${clock(now - start)}` : 'Timer not started'}>
+    {running ? <span className="dot dot-live" aria-hidden="true" /> : <Timer className="i" aria-hidden="true" />}
+    <span className="num">{running ? clock(now - start) : '0:00'}</span>
+  </span>;
 }
 
 const seconds = ms => (ms / 1000).toFixed(1);
 
 // Time spent on each line of the passage, measured from the reader's own moves. One bar per line: the line in
-// focus is the signal colour and grows while you stay on it; a line you moved back from is marked at its foot.
+// focus is the brand colour and grows while you stay on it; a line you moved back from is marked at its foot.
 export default function DwellStrip({ lines, session }) {
   const running = session.start !== null;
   const now = useNow(running);
@@ -47,18 +52,20 @@ export default function DwellStrip({ lines, session }) {
     </span>;
   })();
   return <div className="dwell" role="group" aria-label="Time on each line">
-    <div className="dwell-head"><span className="label">Time on each line</span><span className="clock num" aria-hidden="true">{clock(total)}</span></div>
+    <div className="dwell-head">
+      <span className="dwell-title"><Timer className="i" aria-hidden="true" />Time on each line</span>
+      <span className="dwell-meta" aria-hidden="true"><span className="num">{running ? `${read} of ${n} timed` : 'Starts at Next'}</span><span className="num dwell-total" data-running={running || undefined}>{running && <span className="dot dot-live" />}{clock(total)}</span></span>
+    </div>
     <div className="dwell-bars" onMouseLeave={() => setHover(null)}>
       <span className="dwell-scale" aria-hidden="true">{Math.round(top / 1000)} s</span>
       {values.map((v, i) => {
         const state = i === session.active ? 'here' : v > 0 ? 'read' : 'ahead';
         return <span key={i} className="dwell-bar" data-state={state} data-back={session.back[i] ? '' : undefined} onMouseEnter={() => setHover(i)}>
-          <i style={{ '--h': v > 0 ? `${Math.max(6, (v / top) * 100)}%` : '2px' }} />
+          <i style={{ '--h': v > 0 ? `${Math.max(8, (v / top) * 100)}%` : '3px' }} />
         </span>;
       })}
       {tip}
     </div>
-    <div className="dwell-foot" aria-hidden="true"><span>Line 1</span><span>{running ? `${read} of ${n} timed` : 'Timing starts at Next'}</span><span>{n}</span></div>
     <span className="sr-only" aria-live="polite">{spoken}</span>
   </div>;
 }

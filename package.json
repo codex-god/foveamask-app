@@ -1,6 +1,6 @@
 {
   "name": "foveamask",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Read course text one line at a time, with letter and line spacing set from how far you sit from the screen.",
   "license": "MIT",
