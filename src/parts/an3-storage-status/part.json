@@ -1,0 +1,28 @@
+{
+ "id": "an3-storage-status",
+ "title": "Storage Status",
+ "author": "sanjaya22780",
+ "license": "MIT",
+ "listing_url": "https://github.com/codse/animata/blob/25c27e5a874c60a56dcc1609df3b2c4f5f8456f8/animata/widget/storage-status.tsx",
+ "copied_from": "an3-storage-status/source",
+ "main": "animata/widget/storage-status.tsx",
+ "import": "import StorageStatus from \"./parts/an3-storage-status/animata/widget/storage-status\";",
+ "credit": "21st.dev: an3-storage-status (Storage Status by sanjaya22780, license MIT)",
+ "files": [
+  "animata/text/text-animator-demo.css",
+  "animata/widget/storage-status.tsx",
+  "lib/utils.ts",
+  "styles/globals.css",
+  "styles/storybook.css"
+ ],
+ "sha": {
+  "animata/text/text-animator-demo.css": "2af31307c88962a73a045096818caad3c7a1fa27",
+  "animata/widget/storage-status.tsx": "a349e27a82fb86d19dc292ae3134e96aacd904c9",
+  "lib/utils.ts": "97ad7d7db19e96719bc39d982ab5f0ee9d53a51e",
+  "styles/globals.css": "fa31f8de3df585fda24d5ab71b70ea59ad628051",
+  "styles/storybook.css": "c50a0049d8bbd65cc1f7e3021e6cd58fb3c41466"
+ },
+ "missing_packages": [],
+ "unresolved": [],
+ "at": "2026-12-07T23:09:28"
+}

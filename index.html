@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoveaMask</title>
+<link rel="stylesheet" href="app.bundle.css">
+</head>
+<body>
+<main>
+  <header class="opening">
+    <h1>FoveaMask</h1>
+    <p>We space dense course text and highlight one line at a time to help students with dyslexia keep their place.</p>
+  </header>
+  <div id="app"></div>
+  <section id="method" aria-labelledby="method-title">
+    <h2 id="method-title">How we set the spacing</h2>
+    <p>We extract selectable PDF text in your browser and use its coordinates to group lines and look for columns. We use punctuation and word classes to find phrase breaks. Our spacing rule follows <a href="https://en.wikipedia.org/wiki/Crowding#Bouma.27s_law">Bouma’s law</a>: we target half the assumed angle from where you’re looking, then convert that angle to pixels using viewing distance and an assumed screen scale. If you enable the camera, we estimate distance from changes in iris separation after calibration. We dim the lines around your place and let you move with arrow keys or head tilt. We estimate pace from words advanced and count backward moves separately. We encrypt measurements before sending an optional backup to Supabase.</p>
+  </section>
+  <div id="reading-tools"></div>
+  <footer class="credits"><h2>Credits</h2><ul>
+    <li>21st.dev: glass-button (Glass Button by jahed, license: subscription)</li>
+    <li>21st.dev: an3-speed-dial (Speed Dial by masabinhok, license MIT)</li>
+    <li>21st.dev: an3-status-button</li>
+    <li>21st.dev: an3-storage-status</li>
+    <li>21st.dev: awm-ac-glare-card</li>
+    <li>21st.dev: an3-menu-animation</li>
+    <li>21st.dev: awm-ac-file-upload</li>
+    <li>21st.dev: awm-ac-text-reveal-card</li>
+    <li>21st.dev: an3-water-tracker</li>
+    <li>21st.dev: awm-ns-tabs-slack-cable</li>
+  </ul></footer>
+</main>
+<script src="antilag.js" defer></script>
+<script src="relay.js" defer></script>
+<script src="app.bundle.js" defer></script>
+</body>
+</html>

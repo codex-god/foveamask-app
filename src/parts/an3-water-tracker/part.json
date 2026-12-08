@@ -1,0 +1,28 @@
+{
+ "id": "an3-water-tracker",
+ "title": "Water Tracker",
+ "author": "Sumingurung9",
+ "license": "MIT",
+ "listing_url": "https://github.com/codse/animata/blob/25c27e5a874c60a56dcc1609df3b2c4f5f8456f8/animata/widget/water-tracker.tsx",
+ "copied_from": "an3-water-tracker/source",
+ "main": "animata/widget/water-tracker.tsx",
+ "import": "import WaterTracker from \"./parts/an3-water-tracker/animata/widget/water-tracker\";",
+ "credit": "21st.dev: an3-water-tracker (Water Tracker by Sumingurung9, license MIT)",
+ "files": [
+  "animata/text/text-animator-demo.css",
+  "animata/widget/water-tracker.tsx",
+  "lib/utils.ts",
+  "styles/globals.css",
+  "styles/storybook.css"
+ ],
+ "sha": {
+  "animata/text/text-animator-demo.css": "2af31307c88962a73a045096818caad3c7a1fa27",
+  "animata/widget/water-tracker.tsx": "c6dbbccbf8debdf3559ea17eb6f66c7d159a84f9",
+  "lib/utils.ts": "97ad7d7db19e96719bc39d982ab5f0ee9d53a51e",
+  "styles/globals.css": "fa31f8de3df585fda24d5ab71b70ea59ad628051",
+  "styles/storybook.css": "c50a0049d8bbd65cc1f7e3021e6cd58fb3c41466"
+ },
+ "missing_packages": [],
+ "unresolved": [],
+ "at": "2026-12-07T23:11:58"
+}
