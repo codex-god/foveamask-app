@@ -3,33 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FoveaMask</title>
+<title>FoveaMask: one spaced line at a time</title>
+<meta name="description" content="A reading tool for students with dyslexia. It lets you read course text one line at a time, its neighbours dimmed, with letter and line spacing set from how far you sit from the screen.">
+<link rel="preload" href="fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-serif-400.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Instrument Serif"; src: url(fonts/instrument-serif-400.woff2) format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url(fonts/instrument-serif-400-italic.woff2) format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Geist"; src: url(fonts/geist-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist"; src: url(fonts/geist-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Geist"; src: url(fonts/geist-600.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono-400.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url(fonts/newsreader-var.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --paper: #ece6d9; --paper-hi: #f4efe5; --sheet: #fbf8f2;
+  --ink: #1d1b17; --ink-2: #4b463d; --ink-3: #776f62; --ink-4: #a2998a;
+  --rule: #d5ccba; --rule-soft: #e4dccd;
+  --lamp: #f5e1a4; --lamp-edge: #d9b85f; --lamp-ink: #6a5216;
+  --signal: #bf4a22; --signal-deep: #9c3a17; --signal-ink: #fff7ee; --ok: #3f6b4e;
+  --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --serif-read: "Newsreader", Georgia, serif;
+  --read: var(--sans);
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --bar: 64px; --rail: 356px;
+  /* the names the licensed parts read */
+  --background: var(--paper); --foreground: var(--ink); --primary: var(--signal); --primary-foreground: var(--signal-ink);
+  --muted: var(--paper-hi); --muted-foreground: var(--ink-3); --card: var(--sheet); --accent: var(--lamp);
+  --border: var(--rule); --ring: var(--ink); --radius: 12px;
+}
+html { background: var(--paper); color: var(--ink); font-family: var(--sans); }
+body { margin: 0; }
+</style>
 <link rel="stylesheet" href="app.bundle.css">
 </head>
 <body>
 <main>
-  <header class="opening">
-    <h1>FoveaMask</h1>
-    <p>We space dense course text and highlight one line at a time to help students with dyslexia keep their place.</p>
+  <header class="topbar" id="top">
+    <a class="brand" href="#read" aria-label="FoveaMask, back to the reader">
+      <svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true">
+        <circle cx="15" cy="15" r="13.6" fill="#e6dfd0" stroke="#1d1b17" stroke-width="1.3"/>
+        <rect x="2.2" y="11" width="25.6" height="8" rx="1.2" fill="#f5e1a4"/>
+        <line x1="2.2" y1="11" x2="27.8" y2="11" stroke="#d9b85f" stroke-width="1"/>
+        <line x1="2.2" y1="19" x2="27.8" y2="19" stroke="#d9b85f" stroke-width="1"/>
+        <circle cx="15" cy="15" r="2.6" fill="#bf4a22"/>
+      </svg>
+      <h1>FoveaMask</h1>
+    </a>
+    <p class="tagline">A reading tool for students with dyslexia. It lets you read course text one line at a time, every gap sized for how far you sit.</p>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#read">Read</a>
+      <a href="#method">Method</a>
+      <a href="#passage">Passage</a>
+      <a href="#sessions">Sessions</a>
+    </nav>
+    <div id="status-slot" class="status-slot"></div>
   </header>
   <div id="app"></div>
   <section id="method" aria-labelledby="method-title">
-    <h2 id="method-title">How we set the spacing</h2>
-    <p>We extract selectable PDF text in your browser and use its coordinates to group lines and look for columns. We use punctuation and word classes to find phrase breaks. Our spacing rule follows <a href="https://en.wikipedia.org/wiki/Crowding#Bouma.27s_law">Bouma’s law</a>: we target half the assumed angle from where you’re looking, then convert that angle to pixels using viewing distance and an assumed screen scale. If you enable the camera, we estimate distance from changes in iris separation after calibration. We dim the lines around your place and let you move with arrow keys or head tilt. We estimate pace from words advanced and count backward moves separately. We encrypt measurements before sending an optional backup to Supabase.</p>
+    <div class="method-copy">
+      <p class="eyebrow">Method</p>
+      <h2 id="method-title">How the spacing <em>is set</em></h2>
+      <p>FoveaMask follows <a href="https://en.wikipedia.org/wiki/Crowding#Bouma.27s_law">Bouma’s law</a> of visual crowding: a letter is hard to pick out when its neighbours sit closer than about half its distance from the point you are looking at. We assume letters 0.4° and lines 2° from that point, take half of each, and turn the angles into pixels from your viewing distance at 96 CSS pixels to the inch. Type is set at 0.58° and never below 16 px. Lines break at punctuation, or where a new phrase starts once a line holds five words. The camera option runs MediaPipe Face Landmarker on this device and reads distance from the change in iris separation after you calibrate. Pace counts words advanced after your first forward move, and backward moves are counted apart.</p>
+    </div>
+    <dl class="constants">
+      <div><dt>Letter gap</dt><dd>0.2°, 12′</dd></div>
+      <div><dt>Line pitch</dt><dd>1°, 60′</dd></div>
+      <div><dt>Type size</dt><dd>0.58°, 16 px floor</dd></div>
+      <div><dt>Screen scale</dt><dd>96 px to the inch</dd></div>
+      <div><dt>Focus line</dt><dd>full strength</dd></div>
+      <div><dt>Neighbours</dt><dd>36, 23, 15 percent</dd></div>
+    </dl>
+    <div id="anatomy"></div>
   </section>
   <div id="reading-tools"></div>
-  <footer class="credits"><h2>Credits</h2><ul>
-    <li>21st.dev: glass-button (Glass Button by jahed, license: subscription)</li>
-    <li>21st.dev: an3-speed-dial (Speed Dial by masabinhok, license MIT)</li>
-    <li>21st.dev: an3-status-button</li>
-    <li>21st.dev: an3-storage-status</li>
-    <li>21st.dev: awm-ac-glare-card</li>
-    <li>21st.dev: an3-menu-animation</li>
-    <li>21st.dev: awm-ac-file-upload</li>
-    <li>21st.dev: awm-ac-text-reveal-card</li>
-    <li>21st.dev: an3-water-tracker</li>
-    <li>21st.dev: awm-ns-tabs-slack-cable</li>
-  </ul></footer>
+  <footer class="credits" id="credits">
+    <h2>Credits</h2>
+    <div>
+      <ul>
+        <li>21st.dev: pk3-kokonut-command-button (Command Button by Kokonut UI, license MIT): the Back and Next line keys</li>
+        <li>21st.dev: detent-dial (Detent Dial by Kokonut UI, license MIT): the viewing distance dial</li>
+        <li>21st.dev: mix3-motion-sliding-number (Sliding Number by Motion Primitives, license MIT): the rolling readouts</li>
+        <li>21st.dev: awa-vitrine-iris-shutter-button (Iris Shutter by Hamza Al-Bulushi, Vitrine, license MIT): the camera button</li>
+        <li>21st.dev: status-island (Status Island by Kokonut UI, license MIT): the status pill</li>
+        <li>21st.dev: awa-vitrine-annotated-plate (Annotated Plate by Hamza Al-Bulushi, Vitrine, license MIT): figure 1</li>
+        <li>21st.dev: mix3-motion-image-comparison (Image Comparison by Motion Primitives, license MIT): the spacing comparison</li>
+        <li>21st.dev: pk3-kokonut-hold-button (Hold Button by Kokonut UI, license MIT): hold to clear the log</li>
+        <li>21st.dev: awm-ac-file-upload (File Upload by Manu Arora, Aceternity UI, license MIT): the PDF drop field</li>
+        <li>21st.dev: an3-status-button (Status Button by harimanok_, animata, license MIT): the sheet download</li>
+        <li>21st.dev: awm-ns-tabs-slack-cable (Tabs Slack Cable by nikolas-sapa, license MIT): the session log tabs</li>
+      </ul>
+      <p>Type: Instrument Serif, Geist, JetBrains Mono and Newsreader, each under the SIL Open Font License 1.1, subset and bundled with the page (<a href="fonts/FONTS-LICENSE.txt">notices</a>). Face tracking: Google MediaPipe Face Landmarker, Apache 2.0, bundled under vendor/mediapipe and run on this device. The bundled passage paraphrases <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3070834/">Whitney and Levi (2011), Visual crowding</a>.</p>
+    </div>
+  </footer>
 </main>
 <script src="antilag.js" defer></script>
 <script src="relay.js" defer></script>

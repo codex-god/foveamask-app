@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { backUpRows, fetchRows } from './supabase-log.js';
-import './reading-log.css';
+import { Part } from './part.jsx';
+import HoldButton from './parts/pk3-kokonut-hold-button/components/kokonutui/hold-button';
 
 const storeKey = 'foveamask-reading-log-v1';
 const limit = 12;
@@ -12,7 +13,42 @@ function load() {
   catch { return []; }
 }
 
-export default function ReadingLog({ distance, pace, backward, restoreDistance, renderCopy, renderTabs }) {
+// Pace for each saved reading, oldest on the left, the newest in the signal colour. Every number is the reader's own.
+function PaceChart({ rows }) {
+  const list = rows.slice().reverse();
+  const W = 560, H = 210, top = 26, base = 160, gap = 14;
+  const max = Math.max(...list.map(r => r.pace), 1);
+  const bw = Math.min(56, (W - gap * (list.length - 1)) / list.length);
+  const x0 = (W - (bw * list.length + gap * (list.length - 1))) / 2;
+  return <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Words a minute for ${list.length} saved ${list.length === 1 ? 'reading' : 'readings'}, oldest first: ${list.map(r => `${r.pace} at ${r.cm} centimetres`).join(', ')}.`}>
+    <line className="axis" x1="0" y1={base + 0.5} x2={W} y2={base + 0.5} />
+    {list.map((r, i) => {
+      const h = Math.max(3, (r.pace / max) * (base - top));
+      const x = x0 + i * (bw + gap);
+      const latest = i === list.length - 1;
+      return <g key={i}>
+        <rect className={latest ? 'bar latest' : 'bar'} x={x} y={base - h} width={bw} height={h} rx="3" />
+        {r.backward > 0 && <rect className="back" x={x} y={base - Math.min(h, r.backward * 4)} width={bw} height={Math.min(h, r.backward * 4)} rx="1" />}
+        <text x={x + bw / 2} y={base - h - 8} textAnchor="middle" style={{ fill: 'var(--ink)', fontSize: 12 }}>{r.pace}</text>
+        <text x={x + bw / 2} y={base + 18} textAnchor="middle">{r.cm} cm</text>
+        <text x={x + bw / 2} y={base + 32} textAnchor="middle">{r.backward} back</text>
+      </g>;
+    })}
+  </svg>;
+}
+
+function EmptyChart() {
+  const W = 560, H = 210, base = 160;
+  return <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="No saved readings in this browser.">
+    {[0, 1, 2, 3].map(k => <line key={k} className="grid" x1="0" x2={W} y1={base - k * 40 + 0.5} y2={base - k * 40 + 0.5} />)}
+    <line className="axis" x1="0" y1={base + 0.5} x2={W} y2={base + 0.5} />
+    <rect className="ghost-bar" x={W / 2 - 28} y={base - 96} width="56" height="96" rx="3" />
+    <text className="empty-note" x={W / 2} y={base + 26} textAnchor="middle">Read a few lines on the sheet, then save the reading.</text>
+    <text className="empty-note" x={W / 2} y={base + 44} textAnchor="middle" style={{ fill: 'var(--ink-4)' }}>Each saved reading adds a bar, so distances can be compared side by side.</text>
+  </svg>;
+}
+
+export default function ReadingLog({ distance, pace, backward, restoreDistance, renderCopy, renderTabs, onTask }) {
   const [rows, setRows] = useState(load);
   const [input, setInput] = useState('');
   const [status, setStatus] = useState('');
@@ -33,13 +69,14 @@ export default function ReadingLog({ distance, pace, backward, restoreDistance, 
     } catch { setStatus(`${message} Browser storage is unavailable, so this change lasts only for this visit.`); }
   }
 
-  async function cloud(message, perform) {
+  async function cloud(message, perform, task) {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
     setStatus(message);
-    try { await perform(); }
-    catch (error) { setStatus(error instanceof Error ? error.message : 'The Supabase request failed. Your browser’s log has not changed.'); }
+    onTask?.({ id: 'backup', status: 'running', label: task });
+    try { await perform(); onTask?.({ id: 'backup', status: 'done', label: 'Supabase confirmed', detail: task === 'Encrypting the backup' ? 'backup saved' : 'log restored' }); }
+    catch (error) { setStatus(error instanceof Error ? error.message : 'The Supabase request failed. Your browser’s log has not changed.'); onTask?.({ id: 'backup', status: 'error', label: 'Supabase did not answer', detail: 'log unchanged' }); }
     finally { busy.current = false; setPending(false); }
   }
 
@@ -49,7 +86,7 @@ export default function ReadingLog({ distance, pace, backward, restoreDistance, 
       const result = await backUpRows(clean(rows));
       setBackupCode(result);
       setStatus('Supabase confirmed the backup. Copy the encrypted recovery code to restore this copy on another device.');
-    });
+    }, 'Encrypting the backup');
   }
 
   function applyRecovery(restored, source) {
@@ -70,7 +107,7 @@ export default function ReadingLog({ distance, pace, backward, restoreDistance, 
         const restored = await fetchRows(value);
         if (!valid(restored)) throw new Error('The backup didn’t contain a readable log. Your browser’s log has not changed.');
         applyRecovery(restored, 'from Supabase');
-      });
+      }, 'Fetching the backup');
       return;
     }
     let restored;
@@ -85,47 +122,64 @@ export default function ReadingLog({ distance, pace, backward, restoreDistance, 
     applyRecovery(restored, 'from your offline code');
   }
 
+  const canSave = !pending && valid([current]);
   const items = [
-    { value: 'saved', label: 'Saved measurements', content: <>
-      <div className="tool-actions"><button type="button" onClick={() => { if (!busy.current) save([current, ...rows].slice(0, limit), 'We saved this measurement.'); }} disabled={pending || !valid([current])}>Save this measurement</button></div>
-      {pace === null && <p className="source">Advance through the passage until you have a pace estimate to save.</p>}
-      {pace !== null && !validDistance(distance) && <p className="source">To save a measurement, start reading at a distance within the manual slider’s range.</p>}
-      {!!rows.length && <>
-        <table><caption>Saved measurements, newest first</caption><thead><tr><th scope="col">Starting distance</th><th scope="col">Words/min</th><th scope="col">Backward moves</th></tr></thead><tbody>{rows.map((row, index) => <tr key={index}><td>{row.cm} cm</td><td>{row.pace}</td><td>{row.backward}</td></tr>)}</tbody></table>
-        <div className="tool-actions"><button type="button" disabled={pending} onClick={() => { if (!busy.current) save([], 'We cleared the saved log from this browser. Any backup copies are unchanged.'); }}>Clear this browser’s log</button></div>
-      </>}
-    </> },
-    { value: 'recovery', label: 'Backup and restore', content: <>
-      {rows.length ? <div className="log-backup">
-        <h3>Back up the saved log</h3>
-        <label htmlFor="log-code">Offline recovery code</label>
-        <p className="source" id="log-code-help">Copy this code to restore your measurements without a connection. It is not encrypted.</p>
-        <textarea id="log-code" aria-describedby="log-code-help" rows={2} readOnly value={code} onFocus={event => event.currentTarget.select()} />
-        <div className="tool-actions">{renderCopy(code, 'log-code')}</div>
-      </div> : <p className="source">Save a measurement to make a backup, or restore a log from a code you already have.</p>}
-      {(rows.length > 0 || backupCode) && <div className="log-backup">
+    { value: 'saved', label: `Saved readings${rows.length ? ` (${rows.length})` : ''}`, content: <div className="log-body">
+      <div>
+        <div className="panel-head"><h3>Pace by reading</h3><span className="label">words a minute</span></div>
+        {rows.length ? <PaceChart rows={rows} /> : <EmptyChart />}
+      </div>
+      <div className="log-side">
+        <div className="row" style={{ marginTop: 0 }}>
+          <button type="button" className="btn btn-ink" onClick={() => { if (!busy.current) save([current, ...rows].slice(0, limit), 'We saved this measurement.'); }} disabled={!canSave}>Save this reading</button>
+          <span className="muted">{pace === null ? 'Move down a few lines first: pace needs a forward move.' : !validDistance(distance) ? 'Start reading at a distance between 30 and 100 cm.' : `${pace} words a minute at ${distance} cm, ${backward} back.`}</span>
+        </div>
+        {!!rows.length && <table className="log-table">
+          <caption className="label">Newest first</caption>
+          <thead><tr><th scope="col">Distance</th><th scope="col">Words/min</th><th scope="col">Back</th></tr></thead>
+          <tbody>{rows.map((row, index) => <tr key={index}><td>{row.cm} cm</td><td>{row.pace}</td><td>{row.backward}</td></tr>)}</tbody>
+        </table>}
+        <div className="hold-wrap">
+          <Part id="pk3-kokonut-hold-button">
+            <HoldButton variant="page" holdDuration={1100} disabled={pending || !rows.length} holdingLabel="Keep holding to clear" completeLabel="Log cleared" onHoldComplete={() => { if (!busy.current) save([], 'We cleared the saved log from this browser. Any backup copies are unchanged.'); }}>Hold to clear this browser’s log</HoldButton>
+          </Part>
+        </div>
+      </div>
+    </div> },
+    { value: 'recovery', label: 'Backup and restore', content: <div className="backup-grid">
+      <div>
+        <h3>Offline recovery code</h3>
+        {rows.length ? <>
+          <p className="muted" id="log-code-help">Restores your measurements without a connection. It is not encrypted.</p>
+          <div className="field"><label htmlFor="log-code" className="sr-only">Offline recovery code</label><textarea id="log-code" aria-describedby="log-code-help" rows={3} readOnly value={code} onFocus={event => event.currentTarget.select()} /></div>
+          <div className="row" style={{ marginTop: 0 }}>{renderCopy(code, 'log-code')}</div>
+        </> : <p className="muted">Save a reading first, or restore a log from a code you already have.</p>}
+      </div>
+      <div>
         <h3>Encrypted backup with Supabase</h3>
-        <p className="source" id="log-cloud-help">We encrypt a copy of your saved distances and reading measurements in this browser before sending it to Supabase. We don’t send your passage, camera data, or recovery code. Anyone with the code can restore that copy.</p>
-        {rows.length > 0 && <div className="tool-actions"><button type="button" aria-describedby="log-cloud-help" disabled={pending} onClick={createBackup}>Back up to Supabase</button></div>}
+        <p className="muted" id="log-cloud-help">Your saved distances and measurements are encrypted in this browser before they reach Supabase. The passage, camera data and the key stay here. Anyone with the code can restore that copy.</p>
+        <div className="row" style={{ marginTop: 0 }}><button type="button" className="btn btn-ink" aria-describedby="log-cloud-help" disabled={pending || !rows.length} onClick={createBackup}>Back up to Supabase</button></div>
         {backupCode && <>
-          <label htmlFor="log-cloud-code">Recovery code for your last Supabase backup</label>
-          <textarea id="log-cloud-code" rows={2} readOnly value={backupCode} onFocus={event => event.currentTarget.select()} />
-          <div className="tool-actions">{renderCopy(backupCode, 'log-cloud-code')}</div>
+          <div className="field"><label htmlFor="log-cloud-code">Recovery code for your last Supabase backup</label><textarea id="log-cloud-code" rows={2} readOnly value={backupCode} onFocus={event => event.currentTarget.select()} /></div>
+          <div className="row" style={{ marginTop: 0 }}>{renderCopy(backupCode, 'log-cloud-code')}</div>
         </>}
-      </div>}
-      <form onSubmit={recover}>
-        <label htmlFor="log-restore">Paste a recovery code</label>
-        <p className="source" id="log-restore-help">We can restore an offline code without connecting. An encrypted backup code retrieves the copy from Supabase. Either one replaces this browser’s log and sets the manual distance from the newest entry.</p>
-        <textarea id="log-restore" aria-describedby="log-restore-help" rows={2} value={input} readOnly={pending} maxLength={2500} onChange={event => setInput(event.currentTarget.value)} />
-        <div className="tool-actions"><button type="submit" disabled={pending || !input.trim()}>Restore log</button></div>
+      </div>
+      <form onSubmit={recover} className="field">
+        <h3>Restore a log</h3>
+        <label htmlFor="log-restore" className="sr-only">Paste a recovery code</label>
+        <p className="muted" id="log-restore-help">Paste an offline code (FM1) or an encrypted backup code (FM2). Either replaces this browser’s log and sets the dial from the newest entry.</p>
+        <textarea id="log-restore" aria-describedby="log-restore-help" rows={3} value={input} readOnly={pending} maxLength={2500} onChange={event => setInput(event.currentTarget.value)} placeholder="FM1. or FM2." />
+        <div className="row" style={{ marginTop: 4 }}><button type="submit" className="btn" disabled={pending || !input.trim()}>Restore log</button></div>
       </form>
-    </> }
+    </div> }
   ];
 
-  return <section ref={log} className="tool-panel reading-log" aria-labelledby="log-title">
-    <h2 id="log-title">Compare reading sessions</h2>
-    <p>We record the viewing distance at the first forward move. The pace estimate counts words advanced after that move. We save measurements in this browser only when you choose to save them.</p>
+  return <section ref={log} className="section" id="sessions" aria-labelledby="log-title">
+    <div className="section-head">
+      <div><p className="eyebrow">Sessions</p><h2 id="log-title">Compare reading <em>sessions</em></h2></div>
+      <p className="section-lede">A reading starts at your first move to the next line. We keep the distance it started at, the pace and the backward moves, and save them in this browser only when you choose to.</p>
+    </div>
     {renderTabs({ items, value: tab, onValueChange: setTab })}
-    <p className="source log-status" role="status">{status}</p>
+    <p className="log-status" role="status">{status}</p>
   </section>;
 }

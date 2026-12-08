@@ -15,5 +15,5 @@ export default function RecoveryCopy({ code, fieldId = 'log-code' }) {
       setStatus('We selected the code. Use your browser’s copy command.');
     }
   }
-  return <><button type="button" className="recovery-copy" onClick={copy}><Copy size={16} aria-hidden="true" /> Copy recovery code</button><span className="source recovery-copy-status" role="status">{status}</span></>;
+  return <><button type="button" className="btn recovery-copy" onClick={copy}><Copy size={15} aria-hidden="true" /> Copy recovery code</button><span className="recovery-copy-status" role="status">{status}</span></>;
 }

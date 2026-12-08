@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Part } from './part.jsx';
+import { IrisShutterButton } from './parts/awa-vitrine-iris-shutter-button/author/src/registry/buttons/iris-shutter-button/IrisShutterButton';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -14,13 +16,20 @@ function geometry(points, video) {
   return { width, pitch: Math.sign(dx) * (dx * ny - dy * nx) / (width * width) };
 }
 
-export default function FaceControls({ distance, setEstimate, move, lockDistance }) {
+const IRIS = { off: 'idle', ended: 'idle', asking: 'loading', loading: 'loading', live: 'success', denied: 'error', unavailable: 'error', failed: 'error' };
+
+// Camera distance fit. MediaPipe Face Landmarker runs on this device; the iris separation at a measured distance is
+// the calibration, and later separations scale it. Nothing is sent or stored. The iris button shows the camera's
+// state: closed and turning while it starts, open when it is tracking, half shut when it could not start.
+export default function FaceControls({ distance, setEstimate, move, lockDistance, onStatus }) {
   const video = useRef(null), session = useRef(null), callbacks = useRef(null);
   const [phase, setPhase] = useState('off');
   const [face, setFace] = useState(false);
   const [calibrated, setCalibrated] = useState(false);
   const [tilt, setTilt] = useState(false);
   callbacks.current = { setEstimate, move, tilt };
+
+  useEffect(() => { onStatus?.({ phase, face, calibrated }); }, [phase, face, calibrated, onStatus]);
 
   function release(s) {
     if (!s) return;
@@ -115,22 +124,37 @@ export default function FaceControls({ distance, setEstimate, move, lockDistance
   const busy = phase === 'asking' || phase === 'loading';
   const live = phase === 'live';
   const messages = {
-    off: 'Camera off. We use your manual distance.', asking: 'Allow camera access in your browser to continue.', loading: 'We’re loading face tracking on this device.',
-    denied: 'Camera access was blocked. You can still read with the arrow keys.', unavailable: 'We couldn’t find an available camera. You can still set the distance manually.',
-    failed: 'We couldn’t start face tracking. Try again or keep reading manually.', ended: 'The camera disconnected. You can restart it or read manually.'
+    off: 'Optional: the camera follows your distance. Video stays on this device.',
+    asking: 'Allow camera access in your browser to continue.',
+    loading: 'Loading face tracking on this device.',
+    denied: 'Camera access was blocked. The dial and the arrow keys still work.',
+    unavailable: 'No camera was found. Set the distance with the dial.',
+    failed: 'Face tracking could not start. Try again, or keep using the dial.',
+    ended: 'The camera disconnected. Start it again or keep using the dial.'
   };
-  const status = live ? (!face ? (calibrated ? 'Face out of view. We’re holding the last spacing.' : 'Face the camera so we can calibrate.') : calibrated ? 'MediaPipe Face Landmarker is estimating your viewing distance on this device.' : 'Face found. Set your measured distance above, then calibrate.') : messages[phase];
+  const status = live
+    ? (!face ? (calibrated ? 'Your face is out of view, so the last spacing holds.' : 'Face the camera so it can find your eyes.')
+      : calibrated ? 'Tracking. Lean in or back and the spacing follows.' : `Face found. Sit at ${distance} cm as set on the dial, look straight ahead, then calibrate.`)
+    : messages[phase];
+  const errorLabel = phase === 'denied' ? 'Camera blocked' : phase === 'unavailable' ? 'No camera found' : 'Try the camera again';
 
-  return <div className="face-controls">
-    <h3>Camera reading</h3>
-    <p className="source">Measure from your eyes to the screen, set that distance above, and look straight ahead to calibrate. We use the change in apparent iris separation to estimate distance. Turning your head can shift the estimate. We don’t send or store video.</p>
-    <video ref={video} muted playsInline hidden aria-hidden="true" />
-    <p role="status" className="source">{status}</p>
-    <div className="tool-actions">
-      <button id="camera-toggle" type="button" onClick={busy || live ? stop : start}>{busy ? 'Cancel camera' : live ? 'Turn camera off' : 'Turn camera on'}</button>
-      {live && <button type="button" disabled={!face} onClick={calibrate}>{calibrated ? 'Recalibrate' : 'Calibrate distance'}</button>}
-      {live && calibrated && <button type="button" onClick={lockDistance}>Keep current spacing</button>}
+  return <div className="cam">
+    <div className="iris-row">
+      <Part id="awa-vitrine-iris-shutter-button">
+        <IrisShutterButton
+          state={IRIS[phase]}
+          onAction={async () => { if (live || busy) stop(); else await start(); }}
+          labels={{ idle: 'Fit with camera', loading: phase === 'asking' ? 'Waiting for permission' : 'Starting face tracking', success: 'Turn camera off', error: errorLabel }}
+        />
+      </Part>
+      {busy && <button type="button" className="ghost" onClick={stop}>Cancel</button>}
     </div>
-    {calibrated && <><label className="camera-option"><input type="checkbox" checked={tilt} onChange={event => { setTilt(event.target.checked); if (session.current) { session.current.held = null; session.current.armed = false; } }} /> Move between lines with head tilt</label><p className="source">Tilt gently up or down, then return to center before the next move.</p></>}
+    <p className="cam-note" role="status">{status}</p>
+    {live && <div className="cam-actions">
+      <button type="button" className="btn btn-ink" disabled={!face} onClick={calibrate}>{calibrated ? 'Recalibrate' : `Calibrate at ${distance} cm`}</button>
+      {calibrated && <button type="button" className="btn" onClick={lockDistance}>Keep this spacing</button>}
+    </div>}
+    {calibrated && <label className="check"><input type="checkbox" checked={tilt} onChange={event => { setTilt(event.target.checked); if (session.current) { session.current.held = null; session.current.armed = false; } }} /> Tilt your head to change lines</label>}
+    <video ref={video} muted playsInline hidden aria-hidden="true" />
   </div>;
 }
