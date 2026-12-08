@@ -171,8 +171,7 @@ column split is tested at 46 to 54 percent of the text width so that two-column 
 
 - JavaScript bundle 571 kB and CSS 100 kB (minified, uncompressed); fonts 206 kB.
 - The face model (3.8 MB) and the WebAssembly runtime (14.7 MB) load only when you turn the camera on.
-- The live demo loads with 0 console errors and makes no request to another host until the camera is started
-  (checked with Playwright at 1440 × 900).
+- The app loads with no console errors and makes no request to another host until the camera is started.
 
 ## How it evolved
 
